@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>工作計時器</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Noto+Sans+TC:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --surface: #111111;
+    --border: #222222;
+    --accent: #c8f135;
+    --accent-dim: #8aaa22;
+    --text: #f0f0f0;
+    --text-muted: #555;
+    --red: #ff4444;
+  }
+
+- { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+background: var(–bg);
+color: var(–text);
+font-family: ‘Noto Sans TC’, sans-serif;
+min-height: 100vh;
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: center;
+overflow: hidden;
+}
+
+/* background grid */
+body::before {
+content: ‘’;
+position: fixed;
+inset: 0;
+background-image:
+linear-gradient(rgba(200,241,53,0.03) 1px, transparent 1px),
+linear-gradient(90deg, rgba(200,241,53,0.03) 1px, transparent 1px);
+background-size: 48px 48px;
+pointer-events: none;
+}
+
+.container {
+position: relative;
+z-index: 1;
+display: flex;
+flex-direction: column;
+align-items: center;
+gap: 48px;
+}
+
+.label {
+font-family: ‘DM Mono’, monospace;
+font-size: 11px;
+letter-spacing: 4px;
+text-transform: uppercase;
+color: var(–text-muted);
+}
+
+/* Status pill */
+.status-pill {
+display: flex;
+align-items: center;
+gap: 8px;
+background: var(–surface);
+border: 1px solid var(–border);
+border-radius: 100px;
+padding: 8px 20px;
+font-family: ‘DM Mono’, monospace;
+font-size: 12px;
+letter-spacing: 2px;
+color: var(–text-muted);
+transition: all 0.4s ease;
+}
+
+.status-pill.running {
+border-color: var(–accent);
+color: var(–accent);
+}
+
+.status-pill.waiting {
+border-color: #333;
+color: var(–text-muted);
+}
+
+.dot {
+width: 7px;
+height: 7px;
+border-radius: 50%;
+background: var(–text-muted);
+transition: background 0.4s;
+}
+
+.status-pill.running .dot {
+background: var(–accent);
+box-shadow: 0 0 8px var(–accent);
+animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+0%, 100% { opacity: 1; transform: scale(1); }
+50% { opacity: 0.5; transform: scale(0.7); }
+}
+
+/* Clock display */
+.clock-wrap {
+position: relative;
+}
+
+.clock {
+font-family: ‘DM Mono’, monospace;
+font-size: clamp(72px, 18vw, 140px);
+font-weight: 300;
+letter-spacing: -4px;
+color: #000000;
+text-shadow: none;
+line-height: 1;
+transition: color 0.4s;
+user-select: none;
+}
+
+.clock.running {
+color: var(–accent);
+text-shadow: 0 0 60px rgba(200,241,53,0.2);
+}
+
+.clock-colon {
+display: inline-block;
+animation: blink 1s step-end infinite;
+}
+
+.clock.paused .clock-colon { animation: none; opacity: 0.3; }
+
+@keyframes blink {
+0%, 100% { opacity: 1; }
+50% { opacity: 0.2; }
+}
+
+/* Next alarm info */
+.next-info {
+text-align: center;
+display: flex;
+flex-direction: column;
+gap: 6px;
+}
+
+.next-time {
+font-family: ‘DM Mono’, monospace;
+font-size: 14px;
+color: #888;
+}
+
+.next-time span {
+color: #000000;
+font-weight: 500;
+}
+
+/* Stop button */
+.btn-stop {
+appearance: none;
+border: none;
+cursor: pointer;
+background: var(–red);
+color: #fff;
+font-family: ‘DM Mono’, monospace;
+font-size: 13px;
+letter-spacing: 3px;
+text-transform: uppercase;
+padding: 18px 52px;
+border-radius: 4px;
+transition: all 0.2s ease;
+box-shadow: 0 0 0 0 rgba(255,68,68,0);
+display: none;
+}
+
+.btn-stop:hover {
+background: #ff2222;
+transform: translateY(-2px);
+box-shadow: 0 8px 32px rgba(255,68,68,0.35);
+}
+
+.btn-stop:active {
+transform: translateY(0);
+}
+
+.btn-stop.visible {
+display: block;
+animation: fadeIn 0.5s ease;
+}
+
+/* Elapsed section */
+.elapsed-wrap {
+text-align: center;
+opacity: 0;
+transform: translateY(8px);
+transition: all 0.4s ease;
+}
+
+.elapsed-wrap.visible {
+opacity: 1;
+transform: none;
+}
+
+.elapsed-label {
+font-family: ‘DM Mono’, monospace;
+font-size: 10px;
+letter-spacing: 4px;
+color: var(–text-muted);
+margin-bottom: 6px;
+}
+
+.elapsed-time {
+font-family: ‘DM Mono’, monospace;
+font-size: 28px;
+color: var(–accent);
+letter-spacing: 2px;
+}
+
+/* Session log */
+.log-wrap {
+position: fixed;
+bottom: 32px;
+right: 32px;
+width: 240px;
+display: flex;
+flex-direction: column;
+gap: 8px;
+align-items: flex-end;
+}
+
+.log-title {
+font-family: ‘DM Mono’, monospace;
+font-size: 10px;
+letter-spacing: 3px;
+color: var(–text-muted);
+}
+
+.log-item {
+background: var(–surface);
+border: 1px solid var(–border);
+border-radius: 4px;
+padding: 8px 14px;
+font-family: ‘DM Mono’, monospace;
+font-size: 11px;
+color: var(–text-muted);
+width: 100%;
+animation: fadeIn 0.4s ease;
+}
+
+.log-item .log-dur {
+color: var(–accent);
+display: block;
+font-size: 13px;
+margin-bottom: 2px;
+}
+
+@keyframes fadeIn {
+from { opacity: 0; transform: translateY(6px); }
+to   { opacity: 1; transform: none; }
+}
+
+/* Version tag */
+.ver {
+position: fixed;
+top: 24px;
+left: 32px;
+font-family: ‘DM Mono’, monospace;
+font-size: 10px;
+letter-spacing: 2px;
+color: #2a2a2a;
+}
+</style>
+
+</head>
+<body>
+
+<div class="ver">TIMER v1.0</div>
+
+<div class="container">
+  <div class="status-pill waiting" id="statusPill">
+    <div class="dot"></div>
+    <span id="statusText">等待自動啟動</span>
+  </div>
+
+  <div>
+    <div class="label" style="text-align:center; margin-bottom:16px;">現在時間</div>
+    <div class="clock" id="clockDisplay">
+      <span id="h">00</span><span class="clock-colon">:</span><span id="m">00</span><span class="clock-colon">:</span><span id="s">00</span>
+    </div>
+  </div>
+
+  <div class="elapsed-wrap" id="elapsedWrap">
+    <div class="elapsed-label">已計時</div>
+    <div class="elapsed-time" id="elapsedDisplay">00:00:00</div>
+  </div>
+
+  <div class="next-info" id="nextInfo">
+    <div class="next-time">下次自動啟動 → <span id="nextStart" style="color:#000000; font-weight:500;">—</span></div>
+  </div>
+
+<button class="btn-stop" id="btnStop" onclick="stopTimer()">■ 停止計時</button>
+
+</div>
+
+<div class="log-wrap" id="logWrap">
+  <div class="log-title">SESSION LOG</div>
+</div>
+
+<script>
+  // ── State ──────────────────────────────────────────────────────────────────
+  let timerRunning = false;
+  let startTime = null;
+  let elapsedInterval = null;
+  let autoStartHour = 18;   // 18:00
+  let autoStartMinute = 0;
+  let workdays = [1,2,3,4,5]; // Mon–Fri
+  let lastAutoDate = null;    // avoid double-trigger
+
+  // ── Clock ──────────────────────────────────────────────────────────────────
+  function pad(n){ return String(n).padStart(2,'0'); }
+
+  function updateClock(){
+    const now = new Date();
+    document.getElementById('h').textContent = pad(now.getHours());
+    document.getElementById('m').textContent = pad(now.getMinutes());
+    document.getElementById('s').textContent = pad(now.getSeconds());
+    checkAutoStart(now);
+  }
+
+  // ── Auto-start logic ──────────────────────────────────────────────────────
+  function checkAutoStart(now){
+    const day = now.getDay();           // 0=Sun
+    const h = now.getHours();
+    const min = now.getMinutes();
+    const dateKey = now.toDateString() + '-auto';
+
+    if(
+      !timerRunning &&
+      workdays.includes(day) &&
+      h === autoStartHour &&
+      min === autoStartMinute &&
+      lastAutoDate !== dateKey
+    ){
+      lastAutoDate = dateKey;
+      startTimer();
+    }
+
+    updateNextStart(now);
+  }
+
+  function updateNextStart(now){
+    const day = now.getDay();
+    const h = now.getHours();
+    const min = now.getMinutes();
+
+    // find next weekday at 18:00
+    let daysAhead = 0;
+    for(let i = 1; i <= 7; i++){
+      const d = (day + i) % 7;
+      if(workdays.includes(d)){ daysAhead = i; break; }
+    }
+    // same day if not yet passed
+    if(workdays.includes(day) && (h < autoStartHour || (h === autoStartHour && min < autoStartMinute))){
+      daysAhead = 0;
+    }
+
+    const next = new Date(now);
+    next.setDate(next.getDate() + daysAhead);
+    next.setHours(autoStartHour, autoStartMinute, 0, 0);
+
+    const dayNames = ['日','一','二','三','四','五','六'];
+    const label = daysAhead === 0 ? '今天' : daysAhead === 1 ? '明天' : `週${dayNames[next.getDay()]}`;
+    document.getElementById('nextStart').textContent =
+      `${label} ${pad(autoStartHour)}:${pad(autoStartMinute)}`;
+  }
+
+  // ── Timer ─────────────────────────────────────────────────────────────────
+  function startTimer(){
+    timerRunning = true;
+    startTime = Date.now();
+
+    document.getElementById('clockDisplay').classList.add('running');
+    document.getElementById('statusPill').className = 'status-pill running';
+    document.getElementById('statusText').textContent = '計時中';
+    document.getElementById('elapsedWrap').classList.add('visible');
+    document.getElementById('btnStop').classList.add('visible');
+    document.getElementById('nextInfo').style.opacity = '0';
+
+    elapsedInterval = setInterval(updateElapsed, 500);
+  }
+
+  function stopTimer(){
+    if(!timerRunning) return;
+    timerRunning = false;
+    clearInterval(elapsedInterval);
+
+    const elapsed = Date.now() - startTime;
+    logSession(elapsed);
+
+    document.getElementById('clockDisplay').classList.remove('running');
+    document.getElementById('statusPill').className = 'status-pill waiting';
+    document.getElementById('statusText').textContent = '等待自動啟動';
+    document.getElementById('elapsedWrap').classList.remove('visible');
+    document.getElementById('btnStop').classList.remove('visible');
+    document.getElementById('nextInfo').style.opacity = '1';
+    document.getElementById('elapsedDisplay').textContent = '00:00:00';
+  }
+
+  function updateElapsed(){
+    const ms = Date.now() - startTime;
+    const totalSec = Math.floor(ms / 1000);
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    document.getElementById('elapsedDisplay').textContent =
+      `${pad(h)}:${pad(m)}:${pad(s)}`;
+  }
+
+  // ── Session log ───────────────────────────────────────────────────────────
+  function logSession(ms){
+    const totalSec = Math.floor(ms / 1000);
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    const dur = `${pad(h)}:${pad(m)}:${pad(s)}`;
+
+    const now = new Date();
+    const dateStr = `${now.getMonth()+1}/${now.getDate()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+    const item = document.createElement('div');
+    item.className = 'log-item';
+    item.innerHTML = `<span class="log-dur">${dur}</span>${dateStr} 結束`;
+
+    const wrap = document.getElementById('logWrap');
+    wrap.appendChild(item);
+
+    // keep last 5
+    const items = wrap.querySelectorAll('.log-item');
+    if(items.length > 5) items[0].remove();
+  }
+
+  // ── Boot ──────────────────────────────────────────────────────────────────
+  updateClock();
+  setInterval(updateClock, 1000);
+</script>
+
+</body>
+</html>
